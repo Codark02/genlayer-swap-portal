@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenLayer DeFi Platform - Swap & Liquidity</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/web3@1.7.0/dist/web3.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        .token-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .page-section {
+            display: none;
+        }
+        .page-section.active {
+            display: block;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+        }
+        .nav-link:hover {
+            transform: translateY(-2px);
+        }
+        .swap-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="gradient-bg text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <div class="token-icon bg-white text-purple-600">G</div>
+                    <h1 class="text-2xl font-bold">GenLayer</h1>
+                </div>
+                <div class="hidden md:flex space-x-6">
+                    <button onclick="showPage('swap')" class="nav-link px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i data-lucide="arrow-left-right" class="inline w-4 h-4 mr-2"></i>Swap
+                    </button>
+                    <button onclick="showPage('liquidity')" class="nav-link px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i data-lucide="droplets" class="inline w-4 h-4 mr-2"></i>Liquidity
+                    </button>
+                    <button onclick="showPage('leaderboard')" class="nav-link px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i data-lucide="trophy" class="inline w-4 h-4 mr-2"></i>Leaderboard
+                    </button>
+                    <button onclick="showPage('about')" class="nav-link px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i data-lucide="info" class="inline w-4 h-4 mr-2"></i>About
+                    </button>
+                </div>
+                <button id="connectWallet" onclick="connectWallet()" class="bg-white text-purple-600 px-6 py-2 rounded-lg font-semibold hover:bg-gray-100 transition">
+                    Connect Wallet
+                </button>
+                <div class="md:hidden">
+                    <button onclick="toggleMobileMenu()" class="p-2">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobileMenu" class="hidden md:hidden px-4 pb-4">
+            <button onclick="showPage('swap')" class="block w-full text-left px-4 py-2 rounded hover:bg-white/20">Swap</button>
+            <button onclick="showPage('liquidity')" class="block w-full text-left px-4 py-2 rounded hover:bg-white/20">Liquidity</button>
+            <button onclick="showPage('leaderboard')" class="block w-full text-left px-4 py-2 rounded hover:bg-white/20">Leaderboard</button>
+            <button onclick="showPage('about')" class="block w-full text-left px-4 py-2 rounded hover:bg-white/20">About</button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Swap Page -->
+        <div id="swapPage" class="page-section active">
+            <div class="max-w-2xl mx-auto">
+                <div class="text-center mb-8">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">Swap Tokens</h2>
+                    <p class="text-gray-600">Exchange tokens instantly with best rates</p>
+                </div>
+
+                <div class="swap-card rounded-2xl p-6 card-shadow">
+                    <!-- Token Pair Selection -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Trading Pair</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="selectPair('USDT/GEN')" class="pair-btn px-4 py-2 rounded-lg border-2 border-purple-500 bg-purple-50 text-purple-700 font-medium transition">
+                                USDT/GEN
+                            </button>
+                            <button onclick="selectPair('ETH/GEN')" class="pair-btn px-4 py-2 rounded-lg border border-gray-300 hover:border-purple-500 transition">
+                                ETH/GEN
+                            </button>
+                            <button onclick="selectPair('USDC/GEN')" class="pair-btn px-4 py-2 rounded-lg border border-gray-300 hover:border-purple-500 transition">
+                                USDC/GEN
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Swap Interface -->
+                    <div class="space-y-4">
+                        <!-- From Token -->
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium text-gray-700">From</label>
+                                <span class="text-sm text-gray-500">Balance: <span id="fromBalance">0.00</span></span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <button onclick="selectToken('from')" class="flex items-center space-x-2 bg-white px-3 py-2 rounded-lg border border-gray-300 hover:border-purple-500 transition">
+                                    <div id="fromTokenIcon" class="token-icon bg-green-500 text-white">USDT</div>
+                                    <span id="fromTokenSymbol" class="font-medium">USDT</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                </button>
+                                <input type="number" id="fromAmount" placeholder="0.00" class="flex-1 bg-white px-4 py-2 rounded-lg border border-gray-300 focus:border-purple-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Swap Button -->
+                        <div class="flex justify-center">
+                            <button onclick="swapDirection()" class="bg-purple-600 text-white p-3 rounded-full hover:bg-purple-700 transition">
+                                <i data-lucide="arrow-down-up" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+
+                        <!-- To Token -->
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-medium text-gray-700">To</label>
+                                <span class="text-sm text-gray-500">Balance: <span id="toBalance">0.00</span></span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <button onclick="selectToken('to')" class="flex items-center space-x-2 bg-white px-3 py-2 rounded-lg border border-gray-300 hover:border-purple-500 transition">
+                                    <div id="toTokenIcon" class="token-icon bg-purple-500 text-white">GEN</div>
+                                    <span id="toTokenSymbol" class="font-medium">GEN</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                </button>
+                                <input type="number" id="toAmount" placeholder="0.00" readonly class="flex-1 bg-gray-100 px-4 py-2 rounded-lg border border-gray-300">
+                            </div>
+                        </div>
+
+                        <!-- Swap Details -->
+                        <div class="bg-blue-50 rounded-lg p-4 space-y-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Rate</span>
+                                <span id="swapRate" class="font-medium">1 USDT = 1 GEN</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Price Impact</span>
+                                <span id="priceImpact" class="font-medium text-green-600">< 0.01%</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Network Fee</span>
+                                <span class="font-medium">~$0.50</span>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <button onclick="executeSwap()" class="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold hover:bg-purple-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed">
+                            Swap
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Liquidity Page -->
+        <div id="liquidityPage" class="page-section">
+            <div class="max-w-4xl mx-auto">
+                <div class="text-center mb-8">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">Liquidity Pools</h2>
+                    <p class="text-gray-600">Provide liquidity and earn fees</p>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Add Liquidity -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">Add Liquidity</h3>
+                        
+                        <div class="space-y-4">
+                            <!-- Pool Selection -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Select Pool</label>
+                                <select id="poolSelect" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:border-purple-500 focus:outline-none">
+                                    <option value="USDT-GEN">USDT/GEN</option>
+                                    <option value="ETH-GEN">ETH/GEN</option>
+                                    <option value="USDC-GEN">USDC/GEN</option>
+                                </select>
+                            </div>
+
+                            <!-- Token A -->
+                            <div class="bg-gray-50 rounded-xl p-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="text-sm font-medium text-gray-700">Token A</label>
+                                    <span class="text-sm text-gray-500">Balance: 0.00</span>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <div class="token-icon bg-green-500 text-white">USDT</div>
+                                    <span class="font-medium">USDT</span>
+                                    <input type="number" placeholder="0.00" class="flex-1 bg-white px-4 py-2 rounded-lg border border-gray-300 focus:border-purple-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Token B -->
+                            <div class="bg-gray-50 rounded-xl p-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="text-sm font-medium text-gray-700">Token B</label>
+                                    <span class="text-sm text-gray-500">Balance: 0.00</span>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <div class="token-icon bg-purple-500 text-white">GEN</div>
+                                    <span class="font-medium">GEN</span>
+                                    <input type="number" placeholder="0.00" class="flex-1 bg-white px-4 py-2 rounded-lg border border-gray-300 focus:border-purple-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Pool Info -->
+                            <div class="bg-blue-50 rounded-lg p-4 space-y-2">
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-gray-600">Pool Share</span>
+                                    <span class="font-medium">0.00%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-gray-600">Total Pool Size</span>
+                                    <span class="font-medium">$0.00</span>
+                                </div>
+                            </div>
+
+                            <button class="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold hover:bg-purple-700 transition">
+                                Add Liquidity
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Your Liquidity -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">Your Liquidity</h3>
+                        
+                        <div class="space-y-4">
+                            <!-- Pool Positions -->
+                            <div class="space-y-3">
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <div class="flex items-center space-x-2">
+                                            <div class="token-icon bg-green-500 text-white text-xs">USDT</div>
+                                            <div class="token-icon bg-purple-500 text-white text-xs">GEN</div>
+                                            <span class="font-medium">USDT/GEN</span>
+                                        </div>
+                                        <span class="text-sm text-gray-500">0.00%</span>
+                                    </div>
+                                    <div class="text-sm text-gray-600 space-y-1">
+                                        <div class="flex justify-between">
+                                            <span>USDT: 0.00</span>
+                                            <span>GEN: 0.00</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Value: $0.00</span>
+                                            <span>Fees: $0.00</span>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 flex space-x-2">
+                                        <button class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm hover:bg-blue-700 transition">
+                                            Manage
+                                        </button>
+                                        <button class="flex-1 bg-red-600 text-white py-2 rounded-lg text-sm hover:bg-red-700 transition">
+                                            Remove
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Rewards -->
+                            <div class="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg p-4">
+                                <h4 class="font-medium mb-2">Rewards Summary</h4>
+                                <div class="space-y-1 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Total Fees Earned</span>
+                                        <span class="font-medium">$0.00</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">APR</span>
+                                        <span class="font-medium text-green-600">12.5%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leaderboard Page -->
+        <div id="leaderboardPage" class="page-section">
+            <div class="max-w-4xl mx-auto">
+                <div class="text-center mb-8">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">Leaderboard</h2>
+                    <p class="text-gray-600">Top 100 wallets by transaction count</p>
+                </div>
+
+                <div class="swap-card rounded-2xl p-6 card-shadow">
+                    <!-- Stats Overview -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-gradient-to-r from-purple-50 to-purple-100 rounded-lg p-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-gray-600">Total Users</p>
+                                    <p class="text-2xl font-bold text-purple-700">1,247</p>
+                                </div>
+                                <i data-lucide="users" class="w-8 h-8 text-purple-500"></i>
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg p-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-gray-600">Total Transactions</p>
+                                    <p class="text-2xl font-bold text-blue-700">15,823</p>
+                                </div>
+                                <i data-lucide="activity" class="w-8 h-8 text-blue-500"></i>
+                            </div>
+                        </div>
+                        <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-lg p-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-gray-600">Total Volume</p>
+                                    <p class="text-2xl font-bold text-green-700">$2.4M</p>
+                                </div>
+                                <i data-lucide="trending-up" class="w-8 h-8 text-green-500"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Leaderboard Table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-gray-200">
+                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Rank</th>
+                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Wallet</th>
+                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Transactions</th>
+                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Volume</th>
+                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboardBody">
+                                <!-- Will be populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Load More -->
+                    <div class="mt-6 text-center">
+                        <button onclick="loadMoreLeaderboard()" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition">
+                            Load More
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- About Page -->
+        <div id="aboutPage" class="page-section">
+            <div class="max-w-4xl mx-auto">
+                <div class="text-center mb-8">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">About GenLayer</h2>
+                    <p class="text-gray-600">Next-generation DeFi trading platform</p>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Platform Overview -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">Platform Overview</h3>
+                        <div class="space-y-4 text-gray-600">
+                            <p>
+                                GenLayer is a cutting-edge decentralized exchange (DEX) platform built on the Ethereum blockchain. 
+                                Our platform provides users with a seamless, secure, and efficient way to trade digital assets.
+                            </p>
+                            <p>
+                                With advanced smart contract technology and an intuitive interface, GenLayer makes DeFi accessible 
+                                to everyone, from beginners to experienced traders.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Key Features -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">Key Features</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-start space-x-3">
+                                <i data-lucide="zap" class="w-5 h-5 text-purple-600 mt-1"></i>
+                                <div>
+                                    <h4 class="font-medium">Lightning Fast Swaps</h4>
+                                    <p class="text-sm text-gray-600">Execute trades in seconds with optimized routing</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <i data-lucide="shield" class="w-5 h-5 text-purple-600 mt-1"></i>
+                                <div>
+                                    <h4 class="font-medium">Secure & Audited</h4>
+                                    <p class="text-sm text-gray-600">Smart contracts audited by leading security firms</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <i data-lucide="coins" class="w-5 h-5 text-purple-600 mt-1"></i>
+                                <div>
+                                    <h4 class="font-medium">Earn Passive Income</h4>
+                                    <p class="text-sm text-gray-600">Provide liquidity and earn trading fees</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <i data-lucide="users" class="w-5 h-5 text-purple-600 mt-1"></i>
+                                <div>
+                                    <h4 class="font-medium">Community Driven</h4>
+                                    <p class="text-sm text-gray-600">Governance and rewards for active participants</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- How It Works -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">How It Works</h3>
+                        <div class="space-y-4">
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-purple-100 text-purple-600 w-8 h-8 rounded-full flex items-center justify-center font-bold">1</div>
+                                <div>
+                                    <h4 class="font-medium">Connect Wallet</h4>
+                                    <p class="text-sm text-gray-600">Connect your Web3 wallet to get started</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-purple-100 text-purple-600 w-8 h-8 rounded-full flex items-center justify-center font-bold">2</div>
+                                <div>
+                                    <h4 class="font-medium">Choose Trading Pair</h4>
+                                    <p class="text-sm text-gray-600">Select from USDT/GEN, ETH/GEN, or USDC/GEN</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-purple-100 text-purple-600 w-8 h-8 rounded-full flex items-center justify-center font-bold">3</div>
+                                <div>
+                                    <h4 class="font-medium">Execute Trade</h4>
+                                    <p class="text-sm text-gray-600">Swap tokens or add liquidity to pools</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-purple-100 text-purple-600 w-8 h-8 rounded-full flex items-center justify-center font-bold">4</div>
+                                <div>
+                                    <h4 class="font-medium">Track Performance</h4>
+                                    <p class="text-sm text-gray-600">Monitor your portfolio on the leaderboard</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Token Information -->
+                    <div class="swap-card rounded-2xl p-6 card-shadow">
+                        <h3 class="text-xl font-semibold mb-4">GEN Token</h3>
+                        <div class="space-y-4">
+                            <div class="bg-purple-50 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-medium">Token Name</span>
+                                    <span>GenLayer Token</span>
+                                </div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-medium">Symbol</span>
+                                    <span>GEN</span>
+                                </div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-medium">Total Supply</span>
+                                    <span>1,000,000,000 GEN</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="font-medium">Contract</span>
+                                    <span class="text-sm font-mono">0x1234...5678</span>
+                                </div>
+                            </div>
+                            <p class="text-sm text-gray-600">
+                                GEN is the native utility token of the GenLayer platform. Use it for governance, 
+                                fee discounts, and liquidity mining rewards.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contact & Community -->
+                <div class="mt-8 text-center">
+                    <h3 class="text-xl font-semibold mb-4">Join Our Community</h3>
+                    <div class="flex justify-center space-x-4">
+                        <button class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+                            <i data-lucide="message-circle" class="inline w-4 h-4 mr-2"></i>Discord
+                        </button>
+                        <button class="bg-blue-400 text-white px-6 py-2 rounded-lg hover:bg-blue-500 transition">
+                            <i data-lucide="twitter" class="inline w-4 h-4 mr-2"></i>Twitter
+                        </button>
+                        <button class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition">
+                            <i data-lucide="github" class="inline w-4 h-4 mr-2"></i>GitHub
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="gradient-bg text-white py-8 mt-16">
+        <div class="container mx-auto px-4 text-center">
+            <div class="flex items-center justify-center space-x-2 mb-4">
+                <div class="token-icon bg-white text-purple-600">G</div>
+                <span class="text-xl font-semibold">GenLayer</span>
+            </div>
+            <p class="text-sm opacity-90">© 2026 GenLayer by Coded</p>
+            <p class="text-xs opacity-75 mt-2">Building the future of decentralized finance</p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Global state
+        let web3;
+        let currentAccount = null;
+        let selectedPair = 'USDT/GEN';
+        let currentFromToken = 'USDT';
+        let currentToToken = 'GEN';
+        let leaderboardData = [];
+
+        // Token configurations
+        const tokens = {
+            USDT: { symbol: 'USDT', name: 'Tether', color: 'bg-green-500', decimals: 6 },
+            USDC: { symbol: 'USDC', name: 'USD Coin', color: 'bg-blue-500', decimals: 6 },
+            ETH: { symbol: 'ETH', name: 'Ethereum', color: 'bg-gray-600', decimals: 18 },
+            GEN: { symbol: 'GEN', name: 'GenLayer Token', color: 'bg-purple-500', decimals: 18 }
+        };
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            generateLeaderboardData();
+            updateLeaderboard();
+        });
+
+        function initializeApp() {
+            // Check if Web3 is available
+            if (typeof window.ethereum !== 'undefined') {
+                web3 = new Web3(window.ethereum);
+            } else {
+                console.log('MetaMask not detected');
+            }
+
+            // Setup input listeners
+            document.getElementById('fromAmount').addEventListener('input', handleFromAmountChange);
+        }
+
+        // Page navigation
+        function showPage(page) {
+            // Hide all pages
+            document.querySelectorAll('.page-section').forEach(section => {
+                section.classList.remove('active');
+            });
+
+            // Show selected page
+            document.getElementById(page + 'Page').classList.add('active');
+
+            // Close mobile menu
+            document.getElementById('mobileMenu').classList.add('hidden');
+
+            // Reinitialize icons for the new page
+            setTimeout(() => lucide.createIcons(), 100);
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobileMenu');
+            menu.classList.toggle('hidden');
+        }
+
+        // Wallet connection
+        async function connectWallet() {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    currentAccount = accounts[0];
+                    updateWalletUI();
+                } catch (error) {
+                    console.error('Error connecting wallet:', error);
+                }
+            } else {
+                alert('Please install MetaMask to use this feature');
+            }
+        }
+
+        function updateWalletUI() {
+            const connectBtn = document.getElementById('connectWallet');
+            if (currentAccount) {
+                connectBtn.textContent = `${currentAccount.slice(0, 6)}...${currentAccount.slice(-4)}`;
+                connectBtn.classList.remove('bg-white', 'text-purple-600');
+                connectBtn.classList.add('bg-green-600', 'text-white');
+            }
+        }
+
+        // Trading pair selection
+        function selectPair(pair) {
+            selectedPair = pair;
+            
+            // Update button styles
+            document.querySelectorAll('.pair-btn').forEach(btn => {
+                btn.classList.remove('border-2', 'border-purple-500', 'bg-purple-50', 'text-purple-700');
+                btn.classList.add('border', 'border-gray-300');
+            });
+            
+            event.target.classList.remove('border', 'border-gray-300');
+            event.target.classList.add('border-2', 'border-purple-500', 'bg-purple-50', 'text-purple-700');
+
+            // Update tokens based on pair
+            const [from, to] = pair.split('/');
+            currentFromToken = from;
+            currentToToken = to;
+            updateTokenDisplay();
+        }
+
+        function updateTokenDisplay() {
+            // Update from token
+            const fromToken = tokens[currentFromToken];
+            document.getElementById('fromTokenIcon').className = `token-icon ${fromToken.color} text-white`;
+            document.getElementById('fromTokenIcon').textContent = fromToken.symbol;
+            document.getElementById('fromTokenSymbol').textContent = fromToken.symbol;
+
+            // Update to token
+            const toToken = tokens[currentToToken];
+            document.getElementById('toTokenIcon').className = `token-icon ${toToken.color} text-white`;
+            document.getElementById('toTokenIcon').textContent = toToken.symbol;
+            document.getElementById('toTokenSymbol').textContent = toToken.symbol;
+
+            // Update rate display
+            updateSwapRate();
+        }
+
+        // Swap functionality
+        function swapDirection() {
+            const temp = currentFromToken;
+            currentFromToken = currentToToken;
+            currentToToken = temp;
+            updateTokenDisplay();
+
+            // Swap amounts
+            const fromAmount = document.getElementById('fromAmount').value;
+            const toAmount = document.getElementById('toAmount').value;
+            document.getElementById('fromAmount').value = toAmount;
+            document.getElementById('toAmount').value = fromAmount;
+        }
+
+        function handleFromAmountChange() {
+            const fromAmount = parseFloat(document.getElementById('fromAmount').value) || 0;
+            const rate = getSwapRate();
+            const toAmount = fromAmount * rate;
+            document.getElementById('toAmount').value = toAmount.toFixed(6);
+        }
+
+        function getSwapRate() {
+            // Simulated exchange rates
+            const rates = {
+                'USDT/GEN': 1.0,
+                'GEN/USDT': 1.0,
+                'ETH/GEN': 1800,
+                'GEN/ETH': 1/1800,
+                'USDC/GEN': 1.0,
+                'GEN/USDC': 1.0
+            };
+            return rates[`${currentFromToken}/${currentToToken}`] || 1.0;
+        }
+
+        function updateSwapRate() {
+            const rate = getSwapRate();
+            document.getElementById('swapRate').textContent = `1 ${currentFromToken} = ${rate.toFixed(4)} ${currentToToken}`;
+        }
+
+        function executeSwap() {
+            if (!currentAccount) {
+                alert('Please connect your wallet first');
+                return;
+            }
+
+            const fromAmount = document.getElementById('fromAmount').value;
+            if (!fromAmount || fromAmount <= 0) {
+                alert('Please enter a valid amount');
+                return;
+            }
+
+            // Simulate swap execution
+            alert(`Swapping ${fromAmount} ${currentFromToken} for ${document.getElementById('toAmount').value} ${currentToToken}`);
+            
+            // Clear inputs
+            document.getElementById('fromAmount').value = '';
+            document.getElementById('toAmount').value = '';
+        }
+
+        // Leaderboard functionality
+        function generateLeaderboardData() {
+            const names = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank', 'Grace', 'Henry', 'Iris', 'Jack'];
+            const statuses = ['Active', 'Active', 'Inactive', 'Active', 'Active'];
+            
+            for (let i = 1; i <= 100; i++) {
+                leaderboardData.push({
+                    rank: i,
+                    wallet: `0x${Math.random().toString(16).substr(2, 8)}...${Math.random().toString(16).substr(2, 4)}`,
+                    transactions: Math.floor(Math.random() * 500) + 10,
+                    volume: (Math.random() * 100000).toFixed(2),
+                    status: statuses[Math.floor(Math.random() * statuses.length)]
+                });
+            }
+            
+            // Sort by transactions
+            leaderboardData.sort((a, b) => b.transactions - a.transactions);
+        }
+
+        function updateLeaderboard() {
+            const tbody = document.getElementById('leaderboardBody');
+            tbody.innerHTML = '';
+
+            const displayData = leaderboardData.slice(0, 20); // Show top 20 initially
+            
+            displayData.forEach(entry => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-100 hover:bg-gray-50';
+                
+                const rankBadge = entry.rank <= 3 ? 
+                    `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${
+                        entry.rank === 1 ? 'bg-yellow-400 text-white' :
+                        entry.rank === 2 ? 'bg-gray-400 text-white' :
+                        'bg-orange-400 text-white'
+                    } text-xs font-bold">${entry.rank}</span>` :
+                    `<span class="text-gray-600">${entry.rank}</span>`;
+
+                const statusBadge = entry.status === 'Active' ?
+                    '<span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs">Active</span>' :
+                    '<span class="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs">Inactive</span>';
+
+                row.innerHTML = `
+                    <td class="py-3 px-4">${rankBadge}</td>
+                    <td class="py-3 px-4 font-mono text-sm">${entry.wallet}</td>
+                    <td class="py-3 px-4">${entry.transactions}</td>
+                    <td class="py-3 px-4">$${entry.volume}</td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        function loadMoreLeaderboard() {
+            const tbody = document.getElementById('leaderboardBody');
+            const currentRows = tbody.children.length;
+            const newRows = Math.min(20, leaderboardData.length - currentRows);
+            
+            for (let i = currentRows; i < currentRows + newRows; i++) {
+                const entry = leaderboardData[i];
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-100 hover:bg-gray-50';
+                
+                const rankBadge = entry.rank <= 3 ? 
+                    `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${
+                        entry.rank === 1 ? 'bg-yellow-400 text-white' :
+                        entry.rank === 2 ? 'bg-gray-400 text-white' :
+                        'bg-orange-400 text-white'
+                    } text-xs font-bold">${entry.rank}</span>` :
+                    `<span class="text-gray-600">${entry.rank}</span>`;
+
+                const statusBadge = entry.status === 'Active' ?
+                    '<span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs">Active</span>' :
+                    '<span class="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs">Inactive</span>';
+
+                row.innerHTML = `
+                    <td class="py-3 px-4">${rankBadge}</td>
+                    <td class="py-3 px-4 font-mono text-sm">${entry.wallet}</td>
+                    <td class="py-3 px-4">${entry.transactions}</td>
+                    <td class="py-3 px-4">$${entry.volume}</td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                `;
+                
+                tbody.appendChild(row);
+            }
+        }
+
+        // Token selection (placeholder)
+        function selectToken(type) {
+            // This would open a token selection modal
+            alert('Token selection modal would open here');
+        }
+    </script>
+</body>
+</html>
